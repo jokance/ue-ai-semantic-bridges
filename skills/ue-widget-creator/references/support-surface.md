@@ -1,9 +1,9 @@
 # Support Surface
 
-This file is the frozen Widget DSL whitelist for this skill.
+This file is the frozen stable-semantic Widget DSL whitelist for this skill.
 For pure DSL syntax and block structure, see `spec.md`.
 
-Only emit a widget, static key, slot key, or animation track if it is listed here.
+Only emit a widget, semantic static key, semantic slot key, or animation track if it is listed here. A separately governed exact native property may be preserved from canonical export or authored only after the reflection and text-format verification described below.
 
 ## Scope Freeze
 
@@ -90,6 +90,28 @@ Unsupported blueprint metadata:
 
 - any other blueprint interface declaration
 - arbitrary `widget_blueprint` headers or legacy schema metadata
+
+## Native Editable Property Fallback
+
+Widgets and slots additionally support canonical fallback keys of the form:
+
+```text
+ExactNativePropertyName "UnrealExportText"
+FixedNativeArray[0] "UnrealExportText"
+```
+
+Rules:
+
+- the native property name and case must exactly match a reflected property on the resolved widget or slot class
+- the property must be genuinely editable (`CPF_Edit` and not edit-const) and its value must round-trip exactly through Unreal property text import/export
+- dedicated semantic keys are preferred; when both forms target the same native value, the semantic key wins
+- canonical export emits a fallback only when the emitted semantic keys do not reproduce that native value
+- fallback entries use deterministic property-key order; explicit native default resets remain in stabilized DSL even when ordinary WBP export would omit them (see [Canonical Rules](spec.md#canonical-rules))
+- delegates, interfaces, widget/slot/tree structural references, instanced subobjects or containers, transient/deprecated/skip-serialization fields, and values that are not lossless in property text are excluded
+- preserve fallback keys produced by canonical export
+- for a new fallback key, verify the target class, exact native name, flags/type safety, and Unreal export-text syntax in implementation/reflection or a tested exported WBP; never infer them from a display label
+
+Simple numeric, enum, bool, name, and string values are often straightforward. Structs and containers use Unreal property text such as `(X=1,Y=2)` or `(1,2,3)`, with any inner quotes escaped for the outer DSL string.
 
 ## Static Widget Keys
 
@@ -2150,10 +2172,24 @@ Shared color track:
 
 Animation-level settings:
 
+- `tick_resolution`
+- `display_rate`
+- `playback_range`
 - `duration`
+- `tick_resolution` and `display_rate` use positive rational `Numerator/Denominator` values such as `60000/1` or `24000/1001`
+- `playback_range` uses finite `StartSeconds,EndSeconds`, including both endpoint times; negative start times are supported
+- `duration` is the zero-start shorthand and cannot be combined with `playback_range`
 - `duration` is optional and measured in seconds
-- If omitted, playback length is inferred from the latest keyed time
+- If both `playback_range` and `duration` are omitted, playback length is inferred from the latest keyed time
 - Validation rejects `duration` values shorter than the latest key in the same animation
+- Canonical export omits the default `tick_resolution` (`60000/1`) and `display_rate` (`20/1`), and omits a zero-start playback range that can be inferred exactly from the keys
+- Export may add `track_ref "<Id>"` for a root track, unsupported track class, or track whose internal state cannot be represented losslessly by the semantic/reflected DSL.
+- A `track_ref` block contains exact `name`, `type`, and `binding` fields. `binding` is `root`, `widget`, or `slot`; widget/slot references also contain `target`.
+- Preserve an exported `track_ref` only when editing the original WBP and the opaque track should remain. Do not generate one from scratch or copy one to another WBP.
+- Reference IDs are scoped to the WBP object path. Re-export after upgrading from older unscoped IDs or moving/renaming/duplicating the asset; unresolved references fail persistent import with `track_ref_not_found`.
+- Changing `tick_resolution` migrates referenced native tracks while readable DSL times stay in seconds. Explicit timing overrides survive stabilization; see [Import Merge Semantics](spec.md#import-merge-semantics) for migration and rounding behavior.
+- Deleting a `track_ref` deletes that track. Deleting an animation, semantic track, binding, or section declaration likewise deletes the omitted structure on import.
+- `native_animation` and `native_metadata` are unsupported deprecated syntax; never emit Base64 snapshots.
 
 Slot animation:
 
@@ -2475,15 +2511,15 @@ Exact widget-specific animation tracks:
 Custom widget animation:
 
 - `UserWidget` and `CustomWidget` support only common widget animation tracks and slot animation tracks.
-- Custom class-specific properties are not reflected into the DSL yet.
+- Safe custom class-specific editable widget and slot values can use verified exact native property names directly; this does not add new animation codecs.
 
 ## Known Gaps
 
 Treat these as unsupported unless implementation and tests are updated:
 
-- any widget, static key, slot key, or animation track not listed above
+- any widget, semantic static key, semantic slot key, or animation track not listed above, unless it qualifies as a verified direct native property
 - serializing the internal widget tree of a nested `UserWidget`
-- custom class-specific properties beyond common widget keys and slot keys
+- custom class-specific delegates, structural references, instanced state, runtime/transient state, or non-lossless text properties
 - brush resource animation
 - `font_material` animation
 - `outline_material` animation
@@ -2491,6 +2527,12 @@ Treat these as unsupported unless implementation and tests are updated:
 - generic slot animation beyond the slot animation tracks listed above
 - `SpinBox` interaction bool animation for `always_uses_delta_snap` and `enable_slider`
 
+Existing WBP data outside the authored surface follows merge semantics:
+
+- same-name, same-class widgets retain omitted/unsupported properties, delegates, instanced subobjects, and compatible slot values
+- the widget tree itself is authoritative, so omitted widgets are deleted and renamed/class-changed widgets are replaced
+- unsupported animation-track internals survive only through an exported same-WBP `track_ref`; absent animation structure is deleted
+
 ## Safe Generation Rule
 
-If a requested property or track is not explicitly listed here, do not emit it as supported. Prefer a supported fallback or mark the request unsupported.
+If a requested semantic property or track is not explicitly listed here, do not invent a semantic alias. Preserve canonical direct native property lines, or author a new one only after verifying its exact reflected name, editability, safety, and Unreal text representation on the target widget/slot class. Otherwise prefer a listed fallback or mark the request unsupported.

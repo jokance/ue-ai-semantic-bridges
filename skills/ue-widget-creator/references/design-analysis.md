@@ -18,7 +18,7 @@ Turn the UI request into a layout-first, support-safe widget plan before `dsl-ge
 8. Add the required widget properties that are necessary after the layout is stable.
 9. Detect repeated or reusable UI units early. If the request contains repeated cells or reusable items, such as skill slots, bag slots, or `ListView`/`TileView` entry widgets, split them into a dedicated item widget plan instead of flattening them into one page widget.
 10. Add an animation plan only when the user explicitly requests animation, or when an existing file already contains animation that must be preserved.
-11. Check every requested widget, property, slot rule, and animation against `support-surface.md`.
+11. Check every requested widget, semantic property, slot rule, and animation against `support-surface.md`; treat a native editable property as supported only when it satisfies the documented direct-property verification rules.
 12. Replace unsupported or unclear requests with the nearest supported fallback.
 
 ## Output

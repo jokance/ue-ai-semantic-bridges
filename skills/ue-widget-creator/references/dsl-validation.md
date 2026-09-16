@@ -6,7 +6,7 @@ For files under `.ue_dsl/WidgetDSL/<relative_path>.widgetdsl`, the commandlet ma
 
 ## Flow
 
-1. Take the `.widgetdsl` file from `dsl-generation`.
+1. Take the `.widgetdsl` file from `dsl-generation`. For an existing mapped WBP, reject the workflow if its freshness preflight was skipped or still has an unresolved WBP-versus-DSL conflict.
 2. Write `Saved/WidgetDSLTemp/widgetsemantic-request.json` with `mode` set to `preview`, then run the platform fixed launcher with no arguments.
 3. Always provide the project path explicitly and let the launcher resolve the engine from that `.uproject` file's `EngineAssociation`. Do not copy a fixed engine path from examples or from another project.
 4. Provide the `engine` field only when the project-specified engine cannot be auto-discovered, and only after confirming the explicit path matches the `.uproject` `EngineAssociation`.
@@ -17,7 +17,7 @@ For files under `.ue_dsl/WidgetDSL/<relative_path>.widgetdsl`, the commandlet ma
 9. If the reported preview path is a stable path, copy it to a per-run cache-busting review path under `Saved/WidgetDSLPreviewReview/` before opening it. Preserve the DSL-relative directory structure when possible and append the run id to the file name. Review and show only this cache-busted copy.
 10. Review the cache-busted image file against the requested layout and appearance by using the `Preview Review Checklist` below.
 11. If the preview does not match the request, reject the file and send it back to `dsl-generation`.
-12. If the preview matches, keep the canonical DSL export and let it overwrite the original file.
+12. If the preview matches, keep the stabilized DSL returned by the operation, including explicit reset declarations and timing overrides; do not replace it with a plain transient-WBP export or remove retained defaults.
 13. For final delivery, after the preview-reviewed DSL is accepted, run the same platform fixed launcher again after changing the request file mode to `import`. This imports the stabilized DSL into the mapped `/Game` Widget Blueprint path without re-running validation.
 
 ## Preview Review Checklist
@@ -40,11 +40,18 @@ Use this checklist during step 9 review:
 - Import into `transient WBP` succeeds.
 - The review step reads a per-run cache-busted preview image path, and that image matches the user request.
 - Canonical DSL export succeeds.
-- The original file is overwritten with the canonical result.
+- The original file is overwritten with the stabilized result, retaining explicit default resets, timing overrides, and source `track_ref` blocks.
 - The stabilized DSL is imported into the mapped `/Game` Widget Blueprint target when finalization is requested.
+
+## Normalization and Source References
+
+Validation, preview, and stabilization use a transient WBP. They preserve `track_ref` declarations but cannot prove that those IDs resolve in the persistent target asset. Successful preview is not evidence that an old, copied, or renamed-asset reference will import successfully. Persistent import checks the references against the original target WBP before rebuilding its tree and animations.
+
+On `track_ref_not_found`, preserve the draft and refresh from the correct source WBP under the [freshness preflight](dsl-generation.md#existing-wbp-freshness-preflight). Reconcile the intended edits with the freshly exported references instead of inventing IDs or dropping tracks. Default-reset and animation-timebase rules are defined in [spec.md](spec.md#canonical-rules).
 
 ## Failure
 
+- An existing mapped WBP edit did not start from a protected, freshly exported source-WBP baseline, or an unimported DSL conflict remains unresolved.
 - Parse, syntax, scope, capability, import, export, or preview review fails.
 - The JSON report omits `preview_image`, points to a missing file, or points to a file that was not updated by the current preview run.
 - Keep the original file unchanged.

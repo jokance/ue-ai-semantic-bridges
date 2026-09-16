@@ -1,6 +1,6 @@
 ---
 name: ue-widget-creator
-description: Use when analyzing Unreal UMG UI requirements, generating or editing `.widgetdsl` files for WidgetSemanticBridge, validating whether requested widgets, properties, and animation tracks are supported, and iterating unsupported designs into import-ready DSL.
+description: Use when analyzing Unreal UMG UI requirements, generating or editing `.widgetdsl` files for WidgetSemanticBridge, refreshing an existing WBP-backed DSL from its source Widget Blueprint with conflict protection before editing, validating whether requested widgets, properties, and animation tracks are supported, and iterating unsupported designs into import-ready DSL.
 ---
 
 # UE Widget Creator
@@ -26,9 +26,10 @@ Do not use this skill for:
 
 Always follow this loop:
 
-1. Analyze the design. Read [references/design-analysis.md](references/design-analysis.md).
-2. Generate or edit DSL. Read [references/dsl-generation.md](references/dsl-generation.md).
-3. Pass that generated DSL file into validation. Read [references/dsl-validation.md](references/dsl-validation.md).
+1. For an edit mapped to an existing WBP, protect any unimported DSL work, then export that exact source WBP to refresh the canonical DSL baseline. Do not edit or import a stale baseline. Read `Existing-WBP Freshness Preflight` in [references/dsl-generation.md](references/dsl-generation.md).
+2. Analyze the design. Read [references/design-analysis.md](references/design-analysis.md).
+3. Generate or edit DSL. Read [references/dsl-generation.md](references/dsl-generation.md).
+4. Pass that generated DSL file into validation. Read [references/dsl-validation.md](references/dsl-validation.md).
 
 ## Authoritative Sources
 
@@ -57,7 +58,10 @@ If a local reference is still not enough to disambiguate an exact DSL key, slot 
 - `Plugins/WidgetSemanticBridge/Source/WidgetSemanticBridgeEditor/Private/WidgetSemanticWidgetSerialization.cpp`
 - `Plugins/WidgetSemanticBridge/Source/WidgetSemanticBridgeEditor/Private/WidgetSemanticSlotSerialization.cpp`
 - `Plugins/WidgetSemanticBridge/Source/WidgetSemanticBridgeEditor/Private/WidgetSemanticAnimationSerialization.cpp`
+- `Plugins/WidgetSemanticBridge/Source/WidgetSemanticBridgeEditor/Private/WidgetSemanticEditablePropertySerialization.cpp`
+- `Plugins/WidgetSemanticBridge/Source/WidgetSemanticBridgeEditor/Private/WidgetSemanticBlueprintService.cpp`
 - `Plugins/WidgetSemanticBridge/Source/WidgetSemanticBridgeEditor/Private/Tests/WidgetSemanticBridgeAutomationTests.cpp`
+- `Plugins/WidgetSemanticBridge/Source/WidgetSemanticBridgeEditor/Private/Tests/WidgetSemanticImportRegressionTests.cpp`
 
 ## Output Rules
 
@@ -71,5 +75,5 @@ If a local reference is still not enough to disambiguate an exact DSL key, slot 
 - Choose container widgets by responsibility. Prefer layout panels (`VerticalBox`, `HorizontalBox`, `Overlay`, `CanvasPanel`, `SizeBox`) for structure; use `Border` only when the container needs a visible brush/background, padding owned by the visual skin, alignment around one child, or a deliberate frame.
 - Do not compensate for full-screen layout problems by changing whole-page `render_scale`, `render_transform.pivot`, or root-level offsets. Fix the anchors, fill behavior, padding, and internal container sizing instead.
 - Do not invent syntax, keys, enum values, or animation paths.
-- Omit defaults whenever possible so the file stays close to canonical export shape.
+- Omit unnecessary defaults for new widgets. When updating a reused widget or slot, explicitly write any default value needed to reset existing state; omission means keep the existing value. Preserve those declarations in the stabilized DSL.
 - If a requested feature is unsupported, blocked, or excluded, say so explicitly and propose the nearest supported fallback.

@@ -1,84 +1,58 @@
-# ue-widget-creator 使用说明
+# ue-widget-creator 使用指南
 
-本文档介绍如何配合 `WidgetSemanticBridge` 插件使用 `ue-widget-creator` skill，让 AI Agent 生成静态界面、控件动画 DSL，并完成校验、预览和导入 UMG Widget Blueprint。
+配合 **[Widget Semantic Bridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)** 插件使用 `ue-widget-creator` skill，让 **Claude Code、Codex、Gemini CLI、GitHub Copilot、Trae** 等主流 AI Agent 成为生产级 Unreal Engine 5 UMG 界面工程师——完成静态界面与控件动画的生成、离屏预览自检、校验及无损导入。
 
 ![封面](../assets/cover_main.jpg)
 
 ## 这是什么
 
-`ue-widget-creator` 是一个给 AI Agent 使用的工作流 skill。
+这套本地化工作流由两部分组成（无需任何额外云端账号或插件端月费订阅）：
 
-它本身不是 Unreal 运行时代码，也不是单独的插件。它的作用是指导 AI Agent：
+- **`WidgetSemanticBridge`**（[Fab 编辑器插件](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)）：负责把现有 WBP 导出为文本、校验 `.widgetdsl`、离屏渲染预览图，并将结果无损导入 `/Game`。
+- **`ue-widget-creator`**（开源 Agent Skill）：指导 AI Agent 分析 UI 需求或参考截图、严格在受支持的控件与动画范围内生成 `.widgetdsl`，并在导入前查看渲染预览图自行修正排版问题。
 
-- 分析界面需求
-- 把需求转换成受支持的 `.widgetdsl`
-- 限制生成范围在 `WidgetSemanticBridge` 已支持的控件、属性、Slot 和动画轨道之内
-- 生成或修改动画 `animation` / `track` 段落
-- 在导入前执行校验和预览
-- 将校验后的 DSL 导入为 Unreal 中真实的 `WBP_*`
+## 为什么选择声明式 Widget DSL，而不是原始 MCP / 脚本？
 
-## 与 WidgetSemanticBridge 的关系
+- **复杂界面一次成型**：用一份经过预检的 `.widgetdsl` 一次性生成完整背包、天赋树、任务面板、设置页与 HUD，避免 MCP 20–50 轮零散 API 调用带来的高额 Token 消耗与半残资产。
+- **渲染预览图视觉自检闭环**：导入项目前先做离线校验并输出预览图（`Saved/WidgetDSLPreview/.../*.png`），AI 看图就能自动发现文字裁切、元素溢出与间距错位并自我修复。
+- **无损增量回环（保护现有蓝图）**：更新已有 Widget Blueprint 时采用增量属性合并——同名同类型控件自动复用，**完整保留已有蓝图 Event Graph、Delegate、未声明属性与 C++ `BindWidget` 引用**；复杂或非语义 Sequencer 轨道通过 `track_ref` 无损保留（无 Base64 脏块）。
+- **无缝衔接 C++ / 蓝图 / 脚本工作流**：由于界面层级、控件变量名（`is_variable "true"`）、父类（`parent_class`）、列表项接口（`UserObjectListEntry`）与动画均以清晰文本表达，AI 可直接基于最新结构编写准确的 **C++ `UPROPERTY(meta=(BindWidget))` 代码、蓝图接线方案，或 Lua / TypeScript / Python 界面逻辑**。
+- **天然支持 Git 协作与本地化**：纯文本 `.widgetdsl` 可直接在 PR 中做 Diff 审查，原生支持 `LOCTABLE` / `NSLOCTEXT` 本地化文本，并支持全项目批量导出与增量导入。
 
-这套方案由两部分组成：
+## 60 秒快速上手
 
-- `WidgetSemanticBridge`：[Unreal Editor 插件](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)，负责校验、预览、导入
-- `ue-widget-creator`：AI Agent skill，负责需求分析和 DSL 生成流程
+### 1. 安装并启用插件
 
-插件负责执行，skill 负责工作流。
+插件地址：**[Widget Semantic Bridge (Fab)](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)**
 
-## 对游戏开发提效的价值
+同时支持两种安装方式：
 
-在游戏项目里，UI 往往需要随着玩法、数值和平面设计反馈反复调整。使用 `WidgetSemanticBridge` 插件配合 `ue-widget-creator` 后，可以把“描述需求 -> 生成 DSL -> 校验 / 预览 -> 导入蓝图”串成一条可重复执行的流程，从而减少大量手工搭界面和反复点击编辑器的时间。
-
-它带来的直接收益通常包括：
-
-- 更快做出 UI 原型，方便尽早验证背包、主菜单、任务面板、弹窗等功能界面
-- 设计稿、草图或文字说明可以更快落成可导入的 Widget Blueprint，减少实现链路中的信息损耗
-- 由于界面布局和部分动画已经以 `.widgetdsl` 文本形式表达，AI 可以更容易理解、生成和修改对应的界面描述，从而加快界面交互、状态切换和流程调整这类工作的迭代速度
-- 生成或重新导出的 DSL 也可以直接交给 AI 编写界面逻辑；WBP 修改后再次导出 DSL，AI 就能按最新界面调整逻辑代码，通常不再需要逐行手写 UI 代码，这也更推荐配合 Lua、TypeScript、Python 等脚本语言，而不是用 C++ 或蓝图编写大量界面逻辑
-- 在导入前先做校验和预览，能更早发现不受支持的控件、属性或布局问题，降低返工成本
-- 批量生成或修改 `.widgetdsl` 时更适合多人协作和自动化流程，便于把 UI 资产纳入版本管理
-- UI 结构性工作交给插件和 skill 处理后，开发者可以把更多时间放在玩法逻辑、交互细节和运行时行为实现上
-
-## 安装方式
-
-### 1. 安装插件
-
-插件地址: [WidgetSemanticBridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)
-
-如果插件来自 Fab，通常是通过 `Install to Engine` 安装到 Unreal 引擎目录。
-
-
-`WidgetSemanticBridge` 同时支持两种安装方式：
-
+- 引擎插件（Fab 默认 `Install to Engine`）：`<Engine>/Plugins/.../WidgetSemanticBridge`
 - 项目插件：`<Project>/Plugins/WidgetSemanticBridge`
-- 引擎插件：`<Engine>/Plugins/.../WidgetSemanticBridge`
 
-安装后需要在项目中启用该插件：在 Unreal Editor 中，进入 `Edit` -> `Plugins`，找到 `WidgetSemanticBridge` 并勾选启用。
+在 Unreal Editor 中打开 `Edit -> Plugins`，搜索并启用 `WidgetSemanticBridge`，按提示重启编辑器。
 
-### 2. 放置 skill
+### 2. 一键下载 Agent Skill
 
-在 Unreal Editor 中打开 `AIBridge` -> `Widget Semantic Bridge`，然后使用 `Download Agent Skill` 将 skill 下载到项目中。默认 `Destination Root` 是项目根目录，也可以点击 `Browse` 选择其它目录：
+在 Unreal Editor 中打开 **`AIBridge -> Widget Semantic Bridge`**，点击 **`Download Agent Skill`** 即可将 `ue-widget-creator` 下载到项目根目录（也可通过 `Browse` 指定目录）：
 
 ![](../assets/ue-widget-creator-download-skill.png)
 
-根据你使用的 Agent 工具保留对应目标：
+按你使用的 AI Agent 工具选择对应目录：
 
-- Codex / Gemini CLI / Cursor / GitHub Copilot / OpenCode 以及其它兼容 `AGENTS.md` 的 Agent 工具：`.agents/skills/ue-widget-creator/`
-- Claude Code: `.claude/skills/ue-widget-creator/`
+- **Claude Code**：`.claude/skills/ue-widget-creator/`
+- **Codex / Gemini CLI / GitHub Copilot / Trae / OpenCode**（及其他兼容 `AGENTS.md` 的 Agent 工具）：`.agents/skills/ue-widget-creator/`
 
-你也可以直接在 [GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main) 上下载 ZIP 文件，解压后把 `skills/ue-widget-creator` 目录拷贝到对应的 `skills` 目录下：
+也可以直接从 [GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main) 下载 ZIP 包，解压后把 `skills/ue-widget-creator` 复制到对应的 `skills` 目录下：
 
 ![](../assets/download-github-skill.png)
 
-推荐优先放在项目仓库中，这样团队成员和自动化环境可以共享同一份工作流说明。
+建议将该目录提交至项目仓库，方便团队成员和自动化环境共享同一份工作流规范。
 
-## 目录结构
-
-典型结构如下：
+### 典型目录结构
 
 ```text
-.agents/
+.agents/   (或 .claude/)
   skills/
     ue-widget-creator/
       agents/
@@ -88,93 +62,104 @@
       SKILL.md
 ```
 
-## 适用场景
+## 适用范围与清晰边界
 
-适合用于：
+**最适合用于：**
 
-- 根据文字、设计稿、草图等需求生成 UMG 界面
-- 根据设计图或说明补写 `.widgetdsl`
-- 修改已有 `.widgetdsl`
-- 为受支持的控件生成或修改动画轨道
-- 在导入前确认某个控件、属性或动画轨道是否受支持
-- 将 DSL 批量校验并导入为 Widget Blueprint
+- 根据文字需求、线框草图或美术设计图快速生成生产级 UMG 界面
+- 在**不破坏已有 Event Graph 与绑定**的前提下，对现有 Widget Blueprint 做增量改版（统一换肤、重构响应式布局、新增控件、批量更新 `LOCTABLE` 本地化键）
+- 生成与无损回环 UMG 动画（支持 `CubicAuto`/`CubicBreak` 切线与权重、多 Section 轨道、反射属性轨道与 `track_ref` 保留）
+- 导入前离线校验、离屏渲染预览、Git Diff 审查与全项目批量同步
 
-不适合用于：
+**明确边界（安全留给你的 C++ / 蓝图 / 脚本逻辑）：**
 
-- Event Graph 逻辑生成
-- 运行时 Binding 或 Delegate
-- 不在支持面内的任意自定义控件
+- 不在 `.widgetdsl` 中生成蓝图 Event Graph 节点逻辑（导入时会自动完整保留现有 Event Graph）
+- 不负责运行时动态列表数据填充或运行时委托绑定
 
-## AI Agent 应该怎么用这个 skill
+## 如何向 AI Agent 下达需求
 
-推荐操作方式：
+推荐工作流（兼容 **Claude Code、Codex、Gemini CLI、GitHub Copilot、Trae**）：
 
-1. 将仓库根目录作为 Agent 的工作目录
-2. 明确告诉 Agent 使用 `ue-widget-creator` skill
-3. 让 Agent 生成或修改 `.widgetdsl`
-4. 让 Agent 生成或修改控件动画
-5. 让 Agent 先执行 validate / preview
-6. 让 Agent 导入 DSL 并生成 Widget Blueprint
+1. 将 Unreal 项目根目录作为 AI Agent 的工作目录。
+2. 明确调用 `ue-widget-creator` skill，并用文字描述界面或直接附上参考设计图。
+3. 让 Agent 生成或修改 `.widgetdsl`（按需加入动画以及要暴露给 C++/蓝图的 `is_variable "true"` 控件）。
+4. 让 Agent 先执行 `validate` 并生成预览图 PNG，视觉自查排版后自动修复细节问题。
+5. 将校验通过的 `.widgetdsl` 导入为 `/Game/.../WBP_*`。
 
+> **模型建议**：支持推理与多模态视觉的主流旗舰模型（如 Claude、GPT、Gemini 最新主力模型）均可获得理想效果——尤其是在“看设计图还原 UMG”以及“看渲染预览图自动修排版”的场景下体验最佳。
 
-根据我的使用经验，GPT-5.4+模型生成界面的能力比其它模型更优。如果你用其它模型达不到想要的效果，可以试试GPT-5.4+。
+### 提示词示例
 
-### 示例
+**Codex / 命令行 Agent：**
 
 ```shell
 cd /path/to/your/project
 codex
-$ue-widget-creator Create a full-screen inventory widget with a 4x7 item slot grid on the left and an item details panel on the right.
+$ue-widget-creator Create a full-screen sci-fi inventory widget (WBP_InventoryScreen) with a 4x7 item slot grid on the left, an item details panel on the right, and a smooth Intro fade/slide animation. Mark the grid, title, icon, description, and Close button as variables for C++ BindWidget.
 ```
 
-如果你使用的是其他 Agent 工具，也可以用同样的思路表达需求：先明确要求使用 `ue-widget-creator`，再给出界面描述、布局要求和是否需要动画或导入蓝图。
+**Claude Code / GitHub Copilot / 对话式 Agent：**
+
+```text
+使用 ue-widget-creator skill。先从 /Game/UI/WBP_MainMenu 导出最新 .widgetdsl 以确保保留现有 Event Graph，再把整体配色调整为深炭灰 + 琥珀金点缀，新增一个标记 is_variable "true" 的设置按钮，渲染预览图确认间距无误后再增量导回。
+```
+
+## 与 C++（`BindWidget`）和蓝图无缝协同
+
+`Widget Semantic Bridge` 完全贴合标准 Unreal C++ 与蓝图开发范式：
+
+1. 在 `.widgetdsl` 顶部声明 `parent_class "/Script/MyGame.UMyInventoryWidget"`（或你的蓝图基类），并对需要逻辑控制的控件声明 `is_variable "true"`。
+2. 将 `.widgetdsl` 导入 `/Game/UI/WBP_InventoryScreen`。
+3. 在 C++ 中直接按同名绑定控件和动画，彻底省去反复切回 Designer 勾选变量与改名的繁琐步骤：
+
+```cpp
+UCLASS()
+class UMyInventoryWidget : public UUserWidget
+{
+    GENERATED_BODY()
+
+protected:
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UUniformGridPanel> ItemGrid;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> TxtItemTitle;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> BtnClose;
+
+    UPROPERTY(Transient, meta = (BindWidgetAnim))
+    TObjectPtr<UWidgetAnimation> Intro;
+};
+```
+
+后续无论是美术/策划在 UMG Designer 中手动微调，还是用 AI 批量改版，只需重新导出 `.widgetdsl`，AI 就能立刻对齐最新控件树与变量名，无论你的业务代码使用 **C++、蓝图，还是 Lua / TypeScript / Python** 都能顺畅衔接。
 
 ## 输出结果
 
-常见输出包括：
-
-- DSL 文件：`.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`
-- 含动画的 DSL 文件：同样保存在 `.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`
-- 预览图：`Saved/WidgetDSLPreview/.../*.png`
-- 导入后的蓝图：项目 `/Game/.../WBP_*`
+- DSL 文件（含动画）：`.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`
+- 离屏渲染预览图：`Saved/WidgetDSLPreview/.../*.png`
+- 导入后的原生 Widget Blueprint：`/Game/.../WBP_*`
 
 ## 编辑器面板使用说明
 
-启用插件后，可以通过以下入口打开主面板：
-
-- 主菜单：`AIBridge` -> `Widget Semantic Bridge`
-
-如果你只是想从现有 Widget Blueprint 单独导出 DSL，也可以在 Content Browser 中右键某个 Widget Blueprint，使用 `Export To Widget DSL`。
+主入口：**`AIBridge -> Widget Semantic Bridge`**。在 Content Browser 中右键任意 Widget Blueprint，也可直接选择 **`Export To Widget DSL`** 单文件导出。
 
 ![Widget Semantic Bridge 面板](../assets/widget_panel.jpg)
 
-这个面板主要分为四块：
+### 1. 全项目批量导出 / 批量导入
 
-### 1. 批量导出 / 批量导入
+- **`Export All WBPs`**：把 `/Game` 下的 Widget Blueprint 批量导出到 `<Project>/.ue_dsl/WidgetDSL`，并原样保留子目录结构。
+- **`Import New/Changed DSLs`**：扫描 `<Project>/.ue_dsl/WidgetDSL`，只导入“新增文件”或“比当前蓝图更新且内容确有变更”的 DSL。
 
-面板顶部的两个按钮用于整个项目范围内的批处理：
+*（提示：在编辑器中手动保存 `/Game` 下的 Widget Blueprint 时，插件也会自动同步导出对应的 `.widgetdsl`，保持文本镜像始终最新。）*
 
-- `Export All WBPs`：把 `/Game` 下的 Widget Blueprint 批量导出到 `<Project>/.ue_dsl/WidgetDSL`，并保留 `/Game` 下原有的子目录结构
-- `Import New/Changed DSLs`：从 `<Project>/.ue_dsl/WidgetDSL` 批量导入 DSL，只处理“新文件”或“比当前蓝图更新且内容有变化”的 DSL
+### 2. 单文件导入（`Import DSL Into Widget Blueprint`）
 
-适合在多人协作、批量同步或 AI 已经生成了多份 `.widgetdsl` 时使用。
+- 在 `<Project>/.ue_dsl/WidgetDSL` 下选中目标文件，面板会自动映射 `/Game` 下的 `Target WBP`。
+- 建议先点击 **`Validate`** 做完整性预检，确认无误后点击 **`Import DSL`**。
 
-### 2. 单文件导入：`Import DSL Into Widget Blueprint`
+### 3. 单文件导出（`Export Widget Blueprint To DSL`）
 
-用于把一个 `.widgetdsl` 导入成 Unreal 里的 Widget Blueprint。
-
-- 先在 `DSL File` 里选中目标文件，建议先点 `Validate`
-- `Target WBP` 会自动显示导入目标
-- 确认无误后点击 `Import DSL`
-
-注意：DSL 文件需要放在 `<Project>/.ue_dsl/WidgetDSL` 下，否则面板无法自动映射目标蓝图路径。
-
-### 3. 单文件导出：`Export Widget Blueprint To DSL`
-
-用于把现有 Widget Blueprint 导出回 `.widgetdsl`。
-
-- 在 `Widget Blueprint` 中选择 `/Game` 下的目标资源
-- `Output DSL File` 会自动显示输出路径
-- 点击 `Export DSL` 执行导出
-
-适合在 UMG 里手动调整完界面后，把结果同步回 DSL 继续交给 AI 修改或纳入版本管理。
+- 选择 `/Game` 下的目标 Widget Blueprint，点击 **`Export DSL`** 即可同步导出。
+- 非常适合在 UMG Designer 中手动精调界面后，把改动回写进 Git 或交给 AI 继续迭代。

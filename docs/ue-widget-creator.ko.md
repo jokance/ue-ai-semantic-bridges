@@ -1,84 +1,58 @@
 # ue-widget-creator 가이드
 
-이 문서는 `WidgetSemanticBridge` 플러그인과 함께 `ue-widget-creator` skill을 사용하여 AI Agent가 정적 UI와 위젯 애니메이션 DSL을 생성하고, 검증하고, 미리 보고, UMG Widget Blueprint로 가져오는 방법을 설명합니다.
+`ue-widget-creator`를 **[Widget Semantic Bridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)** 플러그인과 함께 사용하면 **Claude Code, Codex, Gemini CLI, GitHub Copilot, Trae**를 프로덕션급 Unreal Engine 5 UMG 엔지니어로 활용할 수 있습니다. 텍스트 요구사항이나 디자인 시안에서 네이티브 **Widget Blueprint(`WBP_*`)와 UMG 애니메이션**을 생성하고, 오프스크린 미리보기로 시각 검증한 뒤 비파괴 방식으로 프로젝트에 가져옵니다.
 
 ![커버](../assets/cover_main.jpg)
 
 ## 이것은 무엇인가
 
-`ue-widget-creator`는 AI Agent용 워크플로 skill입니다.
+이 워크플로는 Unreal 프로젝트 내부에서 로컬로 동작하는 두 가지 경량 구성요소로 이루어집니다(별도 클라우드 계정이나 플러그인 월 구독료 없음):
 
-이것은 Unreal 런타임 코드도 아니고, 독립 실행형 플러그인도 아닙니다. 목적은 AI Agent가 다음 작업을 수행하도록 안내하는 것입니다.
+- **`WidgetSemanticBridge`** ([Fab 플러그인](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)): 기존 WBP 내보내기, `.widgetdsl` 검증, 오프스크린 미리보기 렌더링, `/Game` 비파괴 가져오기를 수행하는 C++ 에디터 플러그인.
+- **`ue-widget-creator`** (오픈소스 Agent Skill): UI 요구사항 또는 참고 스크린샷 분석, 지원 위젯/애니메이션 범위 내 DSL 작성, 미리보기 이미지 자가 검수 및 레이아웃 수정을 AI Agent에게 안내하는 워크플로 정의.
 
-- UI 요구사항 분석
-- 요구사항을 지원되는 `.widgetdsl`로 변환
-- 생성 범위를 `WidgetSemanticBridge`가 지원하는 위젯, 프로퍼티, Slot, 애니메이션 트랙 안으로 제한
-- `animation` / `track` 섹션 생성 또는 수정
-- 가져오기 전에 검증과 미리보기 실행
-- 검증된 DSL을 Unreal의 실제 `WBP_*`로 가져오기
+## 왜 단순 MCP / 스크립트 대신 선언적 Widget DSL인가?
 
-## WidgetSemanticBridge와의 관계
+- **복잡한 화면을 한 번에 생성**: 인벤토리 그리드, 미션 대시보드, 특성 트리, 설정 창, HUD 등을 20–50회의 불안정한 API 호출 대신 검증된 단일 파일로 생성합니다.
+- **미리보기 이미지 기반 시각 자가 수정 루프**: 애셋을 수정하기 전에 `.widgetdsl`을 검증하고 미리보기 PNG(`Saved/WidgetDSLPreview/.../*.png`)를 렌더링하므로 AI가 텍스트 잘림, 오버플로, 정렬 오류를 스스로 찾아 고칩니다.
+- **비파괴 라운드트립 안전성(기존 블루프린트 보호)**: 기존 Widget Blueprint를 업데이트할 때 증분 병합을 사용합니다. 동일 이름·클래스 위젯을 재사용하면서 **기존 Event Graph, Delegate, 선언되지 않은 프로퍼티, C++ `BindWidget` 참조를 그대로 보존**하며, 미지원/복잡한 Sequencer 트랙도 Base64 없이 `track_ref`로 무손실 유지합니다.
+- **C++ / Blueprint / 스크립트 워크플로 완벽 호환**: 위젯 계층, 변수(`is_variable "true"`), 부모 클래스(`parent_class`), `UserObjectListEntry`, 애니메이션이 명확한 텍스트로 정리되므로 **C++ `UPROPERTY(meta=(BindWidget))`, Blueprint 연결, Lua / TypeScript / Python UI 컨트롤러** 모두와 정확하게 맞물립니다.
+- **Git 친화적인 팀 파이프라인**: 텍스트 기반 `.widgetdsl`로 Pull Request Diff 리뷰, `LOCTABLE` / `NSLOCTEXT` 다국어 관리, `/Game` 전체 일괄 동기화가 가능합니다.
 
-이 구성은 두 부분으로 이루어져 있습니다.
+## 60초 빠른 시작
 
-- `WidgetSemanticBridge`: 검증, 미리보기, 가져오기를 담당하는 [Unreal Editor 플러그인](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)
-- `ue-widget-creator`: 요구사항 분석과 DSL 생성 워크플로를 담당하는 AI Agent skill
+### 1. 플러그인 설치 및 활성화
 
-플러그인이 실행을 담당하고, skill이 워크플로를 담당합니다.
+Fab 링크: **[Widget Semantic Bridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)**
 
-## 게임 개발 생산성 향상 가치
+두 가지 설치 방식을 모두 지원합니다:
 
-게임 프로젝트에서 UI는 게임플레이, 수치, 그래픽 디자인 피드백에 맞춰 반복해서 조정되는 경우가 많습니다. `WidgetSemanticBridge` 플러그인과 `ue-widget-creator`를 함께 사용하면 “요구사항 설명 -> DSL 생성 -> 검증 / 미리보기 -> Blueprint로 가져오기”를 반복 가능한 워크플로로 만들 수 있어, 수작업으로 UI를 구성하고 에디터를 반복해서 클릭하는 시간을 크게 줄일 수 있습니다.
-
-일반적인 직접 효과는 다음과 같습니다.
-
-- 인벤토리, 메인 메뉴, 퀘스트 패널, 팝업 등 기능 화면의 UI 프로토타입을 더 빠르게 만들 수 있습니다
-- 디자인 시안, 스케치, 텍스트 설명을 가져올 수 있는 Widget Blueprint로 더 빠르게 전환하여 구현 과정의 정보 손실을 줄일 수 있습니다
-- UI 레이아웃과 일부 애니메이션이 `.widgetdsl` 텍스트 형태로 표현되므로, AI가 해당 UI 설명을 더 쉽게 이해하고 생성하고 수정할 수 있어 UI 상호작용, 상태 전환, 흐름 조정 같은 작업의 반복 속도를 높일 수 있습니다
-- 생성되거나 다시 내보낸 DSL도 AI에게 직접 전달해 UI 로직을 작성하게 할 수 있습니다. WBP 수정 후 DSL을 다시 내보내면 AI가 최신 UI에 맞춰 로직 코드를 조정할 수 있어, 보통 UI 코드를 한 줄씩 직접 작성할 필요가 줄어듭니다. 또한 C++ 또는 Blueprint로 많은 UI 로직을 작성하기보다 Lua, TypeScript, Python 같은 스크립트 언어와 함께 사용하는 것을 더 권장합니다
-- 가져오기 전에 검증과 미리보기를 먼저 수행하면 지원되지 않는 위젯, 프로퍼티, 레이아웃 문제를 더 일찍 발견하여 재작업 비용을 줄일 수 있습니다
-- `.widgetdsl`을 일괄 생성하거나 수정하는 방식은 팀 협업과 자동화 흐름에 더 적합하며, UI 애셋을 버전 관리에 포함하기 쉽습니다
-- 구조적인 UI 작업을 플러그인과 skill에 맡기면 개발자는 게임플레이 로직, 상호작용 세부 사항, 런타임 동작 구현에 더 많은 시간을 쓸 수 있습니다
-
-## 설치
-
-### 1. 플러그인 설치
-
-플러그인 링크: [WidgetSemanticBridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)
-
-플러그인을 Fab에서 가져오는 경우, 보통 `Install to Engine`을 통해 Unreal Engine 디렉터리에 설치합니다.
-
-
-`WidgetSemanticBridge`는 두 가지 설치 방식을 모두 지원합니다.
-
+- 엔진 플러그인(Fab 기본 `Install to Engine`): `<Engine>/Plugins/.../WidgetSemanticBridge`
 - 프로젝트 플러그인: `<Project>/Plugins/WidgetSemanticBridge`
-- 엔진 플러그인: `<Engine>/Plugins/.../WidgetSemanticBridge`
 
-설치한 뒤 프로젝트에서 플러그인을 활성화합니다. Unreal Editor에서 `Edit` -> `Plugins`로 이동한 다음, `WidgetSemanticBridge`를 찾아 활성화하세요.
+Unreal Editor에서 `Edit -> Plugins`로 이동해 `WidgetSemanticBridge`를 활성화하고 필요 시 에디터를 재시작합니다.
 
-### 2. skill 배치
+### 2. 원클릭 Agent Skill 설치
 
-Unreal Editor에서 `AIBridge` -> `Widget Semantic Bridge`를 연 다음, `Download Agent Skill`을 사용해 skill을 프로젝트에 다운로드합니다. 기본 `Destination Root`는 프로젝트 루트이지만, `Browse`를 클릭해 다른 폴더를 선택할 수도 있습니다.
+Unreal Editor에서 **`AIBridge -> Widget Semantic Bridge`**를 열고 **`Download Agent Skill`**을 클릭해 `ue-widget-creator`를 프로젝트 루트에 설치합니다(`Browse`로 원하는 경로 지정 가능):
 
 ![](../assets/ue-widget-creator-download-skill.png)
 
-사용하는 Agent 도구에 맞는 대상을 유지합니다.
+사용 중인 AI Agent 도구별 설치 경로:
 
-- Codex / Gemini CLI / Cursor / GitHub Copilot / OpenCode 및 기타 `AGENTS.md` 호환 Agent 도구: `.agents/skills/ue-widget-creator/`
-- Claude Code: `.claude/skills/ue-widget-creator/`
+- **Claude Code**: `.claude/skills/ue-widget-creator/`
+- **Codex / Gemini CLI / GitHub Copilot / Trae / OpenCode** (`AGENTS.md` 호환 도구 전반): `.agents/skills/ue-widget-creator/`
 
-[GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main)에서 ZIP 파일을 직접 다운로드하고 압축을 푼 뒤 `skills/ue-widget-creator` 디렉터리를 해당 `skills` 디렉터리에 복사할 수도 있습니다.
+[GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main)에서 ZIP을 내려받아 `skills/ue-widget-creator` 폴더를 해당 경로에 복사할 수도 있습니다:
 
 ![](../assets/download-github-skill.png)
 
-팀원과 자동화 환경이 같은 워크플로 지침을 공유할 수 있도록 프로젝트 저장소에 포함하는 것을 권장합니다.
+스킬 폴더를 저장소에 커밋해 두면 팀원 및 자동화 환경이 동일한 워크플로 규칙을 공유할 수 있습니다.
 
-## 디렉터리 구조
-
-일반적인 구조는 다음과 같습니다.
+### 디렉터리 구조
 
 ```text
-.agents/
+.agents/   (또는 .claude/)
   skills/
     ue-widget-creator/
       agents/
@@ -88,93 +62,104 @@ Unreal Editor에서 `AIBridge` -> `Widget Semantic Bridge`를 연 다음, `Downl
       SKILL.md
 ```
 
-## 적합한 사용 사례
+## 지원 범위 및 명확한 경계
 
-적합한 경우:
+**최적의 활용 사례:**
 
-- 텍스트, 디자인 시안, 스케치 등 요구사항을 기반으로 UMG UI 생성
-- 디자인 이미지나 설명을 기반으로 `.widgetdsl` 보완 작성
-- 기존 `.widgetdsl` 수정
-- 지원되는 위젯을 위한 애니메이션 트랙 생성 또는 수정
-- 가져오기 전에 특정 위젯, 프로퍼티, 애니메이션 트랙이 지원되는지 확인
-- DSL을 일괄 검증하고 Widget Blueprint로 가져오기
+- 텍스트 설명, 와이어프레임, 디자인 스크린샷으로 프로덕션급 UMG 레이아웃 생성
+- **기존 Event Graph 및 바인딩을 깨뜨리지 않고** 기존 Widget Blueprint 증분 수정(테마 교체, 반응형 레이아웃 개선, 위젯 추가, `LOCTABLE` 로컬라이제이션 일괄 갱신)
+- UMG 애니메이션 제작 및 무손실 라운드트립(`CubicAuto`/`CubicBreak` 탄젠트·가중치, 멀티 섹션 트랙, 리플렉션 트랙, `track_ref` 보존)
+- 가져오기 전 검증, 오프스크린 미리보기, Git Diff 추적, 프로젝트 일괄 동기화
 
-적합하지 않은 경우:
+**의도적 제외 범위(C++ / Blueprint / 스크립트 코드에 안전하게 위임):**
 
-- Event Graph 로직 생성
-- 런타임 Binding 또는 Delegate
-- 지원 범위 밖의 임의 커스텀 위젯
+- `.widgetdsl` 내부에서 Blueprint Event Graph 노드 로직 직접 생성(기존 Event Graph는 가져오기 시 손상 없이 보존됩니다)
+- 런타임 리스트 데이터 바인딩 및 동적 Delegate 연결
 
-## AI Agent는 이 skill을 어떻게 사용해야 하는가
+## AI Agent 프롬프트 활용법
 
-권장 워크플로:
+권장 루프(**Claude Code, Codex, Gemini CLI, GitHub Copilot, Trae** 지원):
 
-1. 저장소 루트를 Agent 작업 디렉터리로 사용
-2. Agent에게 `ue-widget-creator` skill을 사용하라고 명확히 지시
-3. Agent에게 `.widgetdsl` 생성 또는 수정을 요청
-4. Agent에게 위젯 애니메이션 생성 또는 수정을 요청
-5. Agent에게 먼저 validate / preview를 실행하도록 요청
-6. Agent에게 DSL을 가져와 Widget Blueprint를 생성하도록 요청
+1. Unreal 프로젝트 루트를 AI Agent 작업 디렉터리로 엽니다.
+2. `ue-widget-creator` skill 사용을 명시하고 UI 요구사항이나 참고 디자인 이미지를 전달합니다.
+3. Agent가 `.widgetdsl`(애니메이션 및 C++/Blueprint 바인딩용 `is_variable "true"` 포함)을 생성/수정하도록 합니다.
+4. `validate`와 미리보기 PNG 렌더링을 실행해 AI가 레이아웃 문제를 직접 확인하고 수정하도록 합니다.
+5. 검증된 `.widgetdsl`을 `/Game/.../WBP_*`로 가져옵니다.
 
+> **모델 팁**: 추론 및 비전(이미지 인식)을 지원하는 최신 주력 모델(Claude, GPT, Gemini 플래그십 모델 등)을 사용하면 디자인 시안 변환과 렌더링 미리보기 자가 수정에서 가장 뛰어난 품질을 얻을 수 있습니다.
 
-제 사용 경험상 GPT-5.4+ 모델은 다른 모델보다 UI 생성 결과가 더 좋습니다. 다른 모델로 원하는 결과가 나오지 않는다면 GPT-5.4+를 시도해 보세요.
+### 프롬프트 예시
 
-### 예시
+**Codex / CLI Agent:**
 
 ```shell
 cd /path/to/your/project
 codex
-$ue-widget-creator Create a full-screen inventory widget with a 4x7 item slot grid on the left and an item details panel on the right.
+$ue-widget-creator Create a full-screen sci-fi inventory widget (WBP_InventoryScreen) with a 4x7 item slot grid on the left, an item details panel on the right, and a smooth Intro fade/slide animation. Mark the grid, title, icon, description, and Close button as variables for C++ BindWidget.
 ```
 
-다른 Agent 도구를 사용하더라도 같은 방식으로 접근하면 됩니다. 먼저 `ue-widget-creator`를 사용해야 한다고 명확히 말한 뒤, UI 설명, 레이아웃 요구사항, 애니메이션이나 Blueprint 가져오기가 필요한지 여부를 제공하세요.
+**Claude Code / GitHub Copilot / 대화형 Agent:**
 
-## 출력
+```text
+ue-widget-creator skill을 사용해 주세요. 기존 Event Graph를 보존하기 위해 먼저 /Game/UI/WBP_MainMenu를 .widgetdsl로 내보낸 뒤, 다크 차콜 + 앰버 테마로 색상을 업데이트하고 is_variable "true"인 Settings 버튼을 추가해 주세요. 미리보기로 간격을 확인한 다음 증분 가져오기 해주세요.
+```
 
-일반적인 출력은 다음과 같습니다.
+## C++ (`BindWidget`) 및 Blueprint 완벽 연동
 
-- DSL 파일: `.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`
-- 애니메이션이 포함된 DSL 파일: 동일하게 `.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`에 저장
-- 미리보기 이미지: `Saved/WidgetDSLPreview/.../*.png`
-- 가져온 Blueprint: 프로젝트 `/Game/.../WBP_*`
+`Widget Semantic Bridge`는 표준 Unreal C++ 및 Blueprint 아키텍처와 자연스럽게 통합됩니다:
+
+1. `.widgetdsl`에 `parent_class "/Script/MyGame.UMyInventoryWidget"`(또는 Blueprint 부모 클래스)를 선언하고 제어할 위젯에 `is_variable "true"`를 표시합니다.
+2. `/Game/UI/WBP_InventoryScreen`으로 가져옵니다.
+3. C++에서 디자이너 수작업 없이 동일한 이름으로 즉시 바인딩합니다:
+
+```cpp
+UCLASS()
+class UMyInventoryWidget : public UUserWidget
+{
+    GENERATED_BODY()
+
+protected:
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UUniformGridPanel> ItemGrid;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> TxtItemTitle;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> BtnClose;
+
+    UPROPERTY(Transient, meta = (BindWidgetAnim))
+    TObjectPtr<UWidgetAnimation> Intro;
+};
+```
+
+UMG Designer에서 수동으로 수정한 뒤에도 `.widgetdsl`을 다시 내보내면 **C++, Blueprint, Lua, TypeScript, Python** 어떤 언어로 UI 로직을 작성하든 AI가 최신 계층 구조와 항상 동기화됩니다.
+
+## 출력 파일
+
+- DSL 파일(애니메이션 포함): `.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`
+- 오프스크린 미리보기 이미지: `Saved/WidgetDSLPreview/.../*.png`
+- 가져온 네이티브 Widget Blueprint: `/Game/.../WBP_*`
 
 ## 에디터 패널 가이드
 
-플러그인을 활성화한 뒤, 메인 패널은 다음 위치에서 열 수 있습니다.
-
-- 메인 메뉴: `AIBridge` -> `Widget Semantic Bridge`
-
-기존 Widget Blueprint 하나만 DSL로 내보내고 싶다면, Content Browser에서 Widget Blueprint를 우클릭한 뒤 `Export To Widget DSL`을 사용할 수도 있습니다.
+메인 패널은 **`AIBridge -> Widget Semantic Bridge`**에서 엽니다. Content Browser에서 Widget Blueprint를 우클릭해 **`Export To Widget DSL`**로 단일 내보내기도 가능합니다.
 
 ![Widget Semantic Bridge 패널](../assets/widget_panel.jpg)
 
-이 패널은 주로 네 부분으로 나뉩니다.
+### 1. 프로젝트 전체 일괄 내보내기 / 가져오기
 
-### 1. Batch Export / Batch Import
+- **`Export All WBPs`**: `/Game` 아래 모든 Widget Blueprint를 폴더 구조를 유지한 채 `<Project>/.ue_dsl/WidgetDSL`로 일괄 내보냅니다.
+- **`Import New/Changed DSLs`**: 신규 파일 또는 이전보다 내용이 변경된 `.widgetdsl`만 감지해 대응하는 `/Game` 경로로 일괄 가져옵니다.
 
-상단의 두 버튼은 프로젝트 전체를 대상으로 하는 일괄 작업용입니다.
+*(팁: 에디터에서 `/Game` 아래 Widget Blueprint를 수동 저장하면 매핑된 `.widgetdsl`도 자동으로 최신화됩니다.)*
 
-- `Export All WBPs`: `/Game` 아래의 Widget Blueprint를 `<Project>/.ue_dsl/WidgetDSL`로 일괄 내보내며, 원래의 `/Game` 하위 폴더 구조를 유지합니다
-- `Import New/Changed DSLs`: `<Project>/.ue_dsl/WidgetDSL`에서 DSL을 일괄 가져오며, “새 파일” 또는 “현재 Blueprint보다 더 최신이고 내용이 변경된” DSL만 처리합니다
+### 2. 단일 파일 가져오기 (`Import DSL Into Widget Blueprint`)
 
-팀 협업, 일괄 동기화, 또는 AI가 이미 여러 `.widgetdsl` 파일을 생성한 경우에 유용합니다.
+- `<Project>/.ue_dsl/WidgetDSL` 아래 파일을 선택하면 `Target WBP`가 자동 매핑됩니다.
+- 먼저 **`Validate`**로 구문과 속성을 검증한 뒤 **`Import DSL`**을 클릭하세요.
 
-### 2. 단일 파일 가져오기: `Import DSL Into Widget Blueprint`
+### 3. 단일 파일 내보내기 (`Export Widget Blueprint To DSL`)
 
-하나의 `.widgetdsl`을 Unreal의 Widget Blueprint로 가져옵니다.
-
-- `DSL File`에서 대상 파일을 선택하고, 먼저 `Validate`를 클릭하는 것을 권장합니다
-- `Target WBP`에는 가져오기 대상이 자동으로 표시됩니다
-- 모든 것이 올바른지 확인한 뒤 `Import DSL`을 클릭합니다
-
-참고: DSL 파일은 `<Project>/.ue_dsl/WidgetDSL` 아래에 있어야 합니다. 그렇지 않으면 패널이 대상 Blueprint 경로를 자동으로 매핑할 수 없습니다.
-
-### 3. 단일 파일 내보내기: `Export Widget Blueprint To DSL`
-
-기존 Widget Blueprint를 `.widgetdsl`로 다시 내보냅니다.
-
-- `Widget Blueprint`에서 `/Game` 아래의 대상 애셋을 선택합니다
-- `Output DSL File`에 출력 경로가 자동으로 표시됩니다
-- `Export DSL`을 클릭해 내보내기를 실행합니다
-
-UMG에서 UI를 수동으로 조정한 뒤, 그 결과를 DSL로 다시 동기화하여 AI가 이어서 수정하게 하거나 버전 관리에 포함하고 싶을 때 유용합니다.
+- `/Game` 아래 대상 Widget Blueprint를 선택하고 **`Export DSL`**을 클릭합니다.
+- UMG Designer에서 수동 편집한 결과를 Git이나 AI 워크플로로 동기화할 때 유용합니다.

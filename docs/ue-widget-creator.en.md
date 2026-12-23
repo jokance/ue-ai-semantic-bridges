@@ -1,84 +1,58 @@
 # ue-widget-creator Guide
 
-This document explains how to use the `ue-widget-creator` skill together with the `WidgetSemanticBridge` plugin so an AI Agent can generate static UI and widget animation DSL, then validate, preview, and import it into UMG Widget Blueprints.
+Use `ue-widget-creator` together with **[Widget Semantic Bridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)** to turn **Claude Code, Codex, Gemini CLI, GitHub Copilot, or Trae** into a production-ready Unreal Engine 5 UMG engineer—generating, visually previewing, validating, and non-destructively importing native **Widget Blueprints (`WBP_*`) and UMG animations**.
 
 ![Cover](../assets/cover_main.jpg)
 
 ## What It Is
 
-`ue-widget-creator` is a workflow skill for AI Agents.
+This workflow has two lightweight parts working locally inside your Unreal project (no extra cloud account or monthly plugin fee):
 
-It is not Unreal runtime code, and it is not a standalone plugin. Its purpose is to guide an AI Agent to:
+- **`WidgetSemanticBridge`** ([Fab Plugin](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)): The Unreal Editor C++ plugin that exports existing WBPs, validates `.widgetdsl`, renders offscreen visual previews, and performs non-destructive imports into `/Game`.
+- **`ue-widget-creator`** (Open-Source Agent Skill): The structured workflow instructions that teach your AI agent how to analyze UI requirements or reference screenshots, stay inside the supported widget/animation surface, visually inspect the rendered preview, and self-correct layout issues before importing.
 
-- analyze UI requirements
-- convert requirements into supported `.widgetdsl`
-- keep generation within the widgets, properties, slots, and animation tracks supported by `WidgetSemanticBridge`
-- generate or edit `animation` / `track` sections
-- run validation and preview before import
-- import validated DSL as real `WBP_*` assets in Unreal
+## Why Use a Declarative Widget DSL Instead of Raw MCP Scripts?
 
-## Relationship With WidgetSemanticBridge
+- **One-Shot Complex Screens:** Build full inventory grids, mission dashboards, talent trees, settings panels, and HUDs in a single validated file instead of burning tokens across 20–50 fragile API calls.
+- **Visual Self-Correction Loop:** Validate `.widgetdsl` and render preview PNGs (`Saved/WidgetDSLPreview/.../*.png`) *before* modifying your project assets so your AI agent catches clipping, overflow, or alignment bugs on its own.
+- **Non-Destructive Round-Trip Safety:** Updating an existing Widget Blueprint merges properties incrementally—reusing same-name, same-class widgets while **preserving your existing Event Graph, delegates, untouched properties, and C++ `BindWidget` references**. Complex or unsupported Sequencer tracks are preserved losslessly via `track_ref` (no Base64 blobs).
+- **Works Seamlessly with C++, Blueprint, and Scripting:** Because UI hierarchy, widget names (`is_variable "true"`), `parent_class`, `UserObjectListEntry`, and animations are captured in readable `.widgetdsl`, AI agents can immediately generate accurate **C++ `UPROPERTY(meta=(BindWidget))` headers, Blueprint wiring instructions, or Lua/TypeScript/Python UI controllers** against the exact widget tree.
+- **Git-Friendly Team Pipelines:** Text-based `.widgetdsl` files make UMG changes diffable in Pull Requests, support localization (`LOCTABLE` / `NSLOCTEXT`), and enable project-wide batch export/import across `/Game`.
 
-This setup consists of two parts:
+## 60-Second Setup
 
-- `WidgetSemanticBridge`: the [Unreal Editor plugin](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f) responsible for validation, preview, and import
-- `ue-widget-creator`: the AI Agent skill responsible for requirement analysis and the DSL generation workflow
+### 1. Install and Enable the Plugin
 
-The plugin executes the work. The skill defines the workflow.
+Get the plugin from Fab: **[Widget Semantic Bridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)**
 
-## Value for Game Development Productivity
+`WidgetSemanticBridge` works in both installation modes:
 
-In game projects, UI often needs repeated iteration as gameplay, balancing, and visual design feedback change. Using the `WidgetSemanticBridge` plugin together with `ue-widget-creator` turns “describe requirements -> generate DSL -> validate / preview -> import blueprint” into a repeatable workflow, reducing a large amount of manual UI assembly and repeated editor clicking.
+- Engine plugin (standard Fab `Install to Engine`): `<Engine>/Plugins/.../WidgetSemanticBridge`
+- Project plugin: `<Project>/Plugins/WidgetSemanticBridge`
 
-Typical direct benefits include:
+Enable it in Unreal Editor via `Edit -> Plugins -> WidgetSemanticBridge`, then restart if prompted.
 
-- Faster UI prototyping for inventory, main menu, quest panels, popups, and other functional screens
-- Design mockups, sketches, or written descriptions can become importable Widget Blueprints more quickly, reducing information loss during implementation
-- Because UI layout and some animations are expressed as `.widgetdsl` text, AI can more easily understand, generate, and modify the corresponding UI description, speeding up iteration on UI interactions, state transitions, and flow adjustments
-- Generated or re-exported DSL can also be handed directly to AI for UI logic authoring; after WBP changes, exporting DSL again lets AI adjust logic code against the latest UI, usually without manually writing UI code line by line. This is also more recommended with scripting languages such as Lua, TypeScript, or Python, rather than writing large amounts of UI logic in C++ or Blueprint
-- Validation and preview before import can catch unsupported widgets, properties, or layout issues earlier, reducing rework cost
-- Batch generation or modification of `.widgetdsl` is better suited to team collaboration and automation workflows, making UI assets easier to bring into version control
-- After structural UI work is handled by the plugin and skill, developers can spend more time on gameplay logic, interaction details, and runtime behavior implementation
+### 2. One-Click Agent Skill Install
 
-## Installation
-
-### 1. Install the Plugin
-
-Plugin link: [WidgetSemanticBridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)
-
-If the plugin comes from Fab, it is usually installed into the Unreal Engine directory with `Install to Engine`.
-
-
-`WidgetSemanticBridge` supports both installation modes:
-
-- project plugin: `<Project>/Plugins/WidgetSemanticBridge`
-- engine plugin: `<Engine>/Plugins/.../WidgetSemanticBridge`
-
-After installation, enable the plugin in your project: in Unreal Editor, go to `Edit` -> `Plugins`, find `WidgetSemanticBridge`, and enable it.
-
-### 2. Place the Skill
-
-In Unreal Editor, open `AIBridge` -> `Widget Semantic Bridge`, then use `Download Agent Skill` to download the skill into your project. The default `Destination Root` is the project root, but you can click `Browse` to choose another folder:
+In Unreal Editor, open **`AIBridge -> Widget Semantic Bridge`** and click **`Download Agent Skill`** to install `ue-widget-creator` directly into your project root (or pick a custom folder via `Browse`):
 
 ![](../assets/ue-widget-creator-download-skill.png)
 
-Keep the target that matches the Agent tool you use:
+Target folders by AI coding agent:
 
-- Codex / Gemini CLI / Cursor / GitHub Copilot / OpenCode and other `AGENTS.md`-compatible Agent tools: `.agents/skills/ue-widget-creator/`
-- Claude Code: `.claude/skills/ue-widget-creator/`
+- **Claude Code:** `.claude/skills/ue-widget-creator/`
+- **Codex / Gemini CLI / GitHub Copilot / Trae / OpenCode** (any `AGENTS.md`-compatible tool): `.agents/skills/ue-widget-creator/`
 
-You can also download the ZIP file directly from [GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main), unzip it, and copy the `skills/ue-widget-creator` directory into the corresponding `skills` directory:
+Alternatively, download the ZIP from [GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main) and copy `skills/ue-widget-creator` into the matching skills folder:
 
 ![](../assets/download-github-skill.png)
 
-It is recommended to keep it in the project repository so teammates and automation environments can share the same workflow instructions.
+Committing the skill folder to your repository lets your entire team and CI workflows share the exact same rules.
 
-## Directory Structure
-
-A typical layout looks like this:
+### Expected Directory Layout
 
 ```text
-.agents/
+.agents/   (or .claude/)
   skills/
     ue-widget-creator/
       agents/
@@ -88,93 +62,104 @@ A typical layout looks like this:
       SKILL.md
 ```
 
-## Suitable Use Cases
+## Supported Scope & Clear Boundaries
 
-Good fits:
+**Built for:**
 
-- generating UMG UI from text, design mockups, sketches, and other requirements
-- writing `.widgetdsl` based on a design image or description
-- modifying existing `.widgetdsl`
-- generating or modifying animation tracks for supported widgets
-- checking whether a widget, property, or animation track is supported before import
-- validating DSL in batch and importing it as Widget Blueprints
+- Creating production-ready UMG layouts from text requirements, wireframes, or design screenshots
+- Incrementally editing existing Widget Blueprints (style/theme updates, responsive layout refactors, adding widgets, updating `LOCTABLE` localization keys) without breaking existing Event Graphs
+- Authoring and round-tripping UMG animations (including `CubicAuto`/`CubicBreak` tangents, multi-section tracks, reflected property tracks, and `track_ref` preservation)
+- Pre-import validation, offscreen preview rendering, Git-diffable UI tracking, and batch sync
 
-Not suitable for:
+**Intentionally scoped out (left safely to your C++, Blueprint, or script code):**
 
-- Event Graph logic generation
-- runtime Binding or Delegate
-- arbitrary custom widgets outside the support surface
+- Generating Blueprint Event Graph node logic directly inside `.widgetdsl` (existing Event Graphs are preserved untouched during import)
+- Runtime list-item data population or runtime delegate wiring
 
-## How an AI Agent Should Use This Skill
+## How to Prompt Your AI Agent
 
-Recommended workflow:
+Recommended loop (works with **Claude Code, Codex, Gemini CLI, GitHub Copilot, and Trae**):
 
-1. Use the repository root as the Agent working directory
-2. Explicitly tell the Agent to use the `ue-widget-creator` skill
-3. Ask the Agent to generate or modify `.widgetdsl`
-4. Ask the Agent to generate or modify widget animations
-5. Ask the Agent to run validate / preview first
-6. Ask the Agent to import the DSL and generate the Widget Blueprint
+1. Open your Unreal project root in your AI coding agent.
+2. Invoke the `ue-widget-creator` skill and describe your UI (or attach a reference mockup/screenshot).
+3. Let the agent generate or edit `.widgetdsl` (including any animations and `is_variable "true"` controls you want to bind in C++ or Blueprint).
+4. Let the agent run `validate` and render the preview PNG, visually inspect the preview, and fix any layout issues.
+5. Import the verified `.widgetdsl` directly into `/Game/.../WBP_*`.
 
+> **Model tip:** Modern frontier reasoning models with vision support (such as Claude, GPT, or Gemini flagship models) deliver the strongest results—especially when converting UI screenshots or visually reviewing rendered preview PNGs.
 
-Based on my experience, GPT-5.4+ models generate better UI results than other models. If another model does not produce the result you want, try GPT-5.4+.
+### Prompt Examples
 
-### Example
+**Codex / CLI Agent:**
 
 ```shell
 cd /path/to/your/project
 codex
-$ue-widget-creator Create a full-screen inventory widget with a 4x7 item slot grid on the left and an item details panel on the right.
+$ue-widget-creator Create a full-screen sci-fi inventory widget (WBP_InventoryScreen) with a 4x7 item slot grid on the left, an item details panel on the right, and a smooth Intro fade/slide animation. Mark the grid, title, icon, description, and Close button as variables for C++ BindWidget.
 ```
 
-If you use a different Agent tool, the same idea still applies: first explicitly ask it to use `ue-widget-creator`, then provide the UI description, layout requirements, and whether animation or blueprint import is needed.
+**Claude Code / GitHub Copilot / Chat-based Agents:**
+
+```text
+Use the ue-widget-creator skill. Export /Game/UI/WBP_MainMenu to .widgetdsl first so we keep our existing Event Graph intact, then update the palette to dark charcoal with amber accents, add a Settings button marked is_variable "true", render a preview to verify spacing, and import it back.
+```
+
+## Seamless C++ (`BindWidget`) & Blueprint Workflow
+
+Widget Semantic Bridge fits naturally into standard Unreal C++ and Blueprint architectures:
+
+1. Declare `parent_class "/Script/MyGame.UMyInventoryWidget"` (or a Blueprint base class) and mark interactive widgets with `is_variable "true"` in `.widgetdsl`.
+2. Import the `.widgetdsl` into `/Game/UI/WBP_InventoryScreen`.
+3. In C++, bind directly to those exact widget names with zero manual designer clicking:
+
+```cpp
+UCLASS()
+class UMyInventoryWidget : public UUserWidget
+{
+    GENERATED_BODY()
+
+protected:
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UUniformGridPanel> ItemGrid;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> TxtItemTitle;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> BtnClose;
+
+    UPROPERTY(Transient, meta = (BindWidgetAnim))
+    TObjectPtr<UWidgetAnimation> Intro;
+};
+```
+
+Whenever you adjust the layout later—either manually in UMG Designer or via AI—re-exporting `.widgetdsl` keeps your AI coding agent 100% synced with every widget name, hierarchy change, and animation track, whether your runtime logic is written in **C++, Blueprint, Lua, TypeScript, or Python**.
 
 ## Outputs
 
-Common outputs include:
-
-- DSL files: `.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`
-- DSL files with animation: also stored in `.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`
-- preview images: `Saved/WidgetDSLPreview/.../*.png`
-- imported blueprints: project `/Game/.../WBP_*`
+- DSL files (including animations): `.ue_dsl/WidgetDSL/.../WBP_*.widgetdsl`
+- Rendered preview images: `Saved/WidgetDSLPreview/.../*.png`
+- Imported native Widget Blueprints: `/Game/.../WBP_*`
 
 ## Editor Panel Guide
 
-After enabling the plugin, you can open the main panel from:
-
-- main menu: `AIBridge` -> `Widget Semantic Bridge`
-
-If you only want to export a single existing Widget Blueprint to DSL, you can also right-click a Widget Blueprint in the Content Browser and use `Export To Widget DSL`.
+Open the main panel via **`AIBridge -> Widget Semantic Bridge`**. You can also right-click any Widget Blueprint in the Content Browser and select **`Export To Widget DSL`**.
 
 ![Widget Semantic Bridge Panel](../assets/widget_panel.jpg)
 
-The panel is mainly divided into four parts:
+### 1. Project-Wide Batch Export / Batch Import
 
-### 1. Batch Export / Batch Import
+- **`Export All WBPs`**: Exports all Widget Blueprints under `/Game` to `<Project>/.ue_dsl/WidgetDSL`, mirroring your `/Game` folder structure.
+- **`Import New/Changed DSLs`**: Scans `<Project>/.ue_dsl/WidgetDSL` and imports only new files or DSLs whose content has changed since the last export.
 
-The two buttons at the top are for project-wide batch operations:
+*(Tip: Saving a `/Game` Widget Blueprint manually also auto-exports its mapped `.widgetdsl`, keeping your text mirror fresh automatically.)*
 
-- `Export All WBPs`: batch-exports Widget Blueprints under `/Game` to `<Project>/.ue_dsl/WidgetDSL`, preserving the original `/Game` subdirectory structure
-- `Import New/Changed DSLs`: batch-imports DSL from `<Project>/.ue_dsl/WidgetDSL`, processing only “new files” or DSL files that are “newer than the current blueprint and have changed content”
+### 2. Single-File Import (`Import DSL Into Widget Blueprint`)
 
-This is useful for team collaboration, batch synchronization, or when AI has already generated multiple `.widgetdsl` files.
+- Choose a `.widgetdsl` file under `<Project>/.ue_dsl/WidgetDSL` (auto-maps to `Target WBP` under `/Game`).
+- Click **`Validate`** first to verify syntax, widget types, and properties, then click **`Import DSL`**.
 
-### 2. Single-File Import: `Import DSL Into Widget Blueprint`
+### 3. Single-File Export (`Export Widget Blueprint To DSL`)
 
-This imports a single `.widgetdsl` as a Widget Blueprint in Unreal.
-
-- Select the target file in `DSL File`; it is recommended to click `Validate` first
-- `Target WBP` automatically shows the import target
-- After confirming everything is correct, click `Import DSL`
-
-Note: the DSL file must be placed under `<Project>/.ue_dsl/WidgetDSL`; otherwise the panel cannot auto-map the target blueprint path.
-
-### 3. Single-File Export: `Export Widget Blueprint To DSL`
-
-This exports an existing Widget Blueprint back to `.widgetdsl`.
-
-- Select the target asset under `/Game` in `Widget Blueprint`
-- `Output DSL File` automatically shows the output path
-- Click `Export DSL` to perform the export
-
-This is useful when you manually adjust the UI in UMG and want to sync the result back into DSL for further AI editing or version control.
+- Pick any Widget Blueprint under `/Game` and click **`Export DSL`**.
+- Ideal after hand-tweaking UI in UMG Designer so you can sync edits back to Git or hand the latest structure to your AI agent.

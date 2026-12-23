@@ -1,47 +1,54 @@
-# AI Agent Skills
+# UE AI Semantic Bridges — AI Agent Skills & Production Workflows for Unreal Engine 5
 
 English | [中文](docs/README.cn.md) | [日本語](docs/README.ja.md) | [한국어](docs/README.ko.md)
 
-This directory contains repository-local AI agent skills used together with project tooling and workflows.
+Turn **Claude Code, Codex, Gemini CLI, GitHub Copilot, and Trae** into production-ready Unreal Engine 5 asset engineers — using deterministic, Git-friendly semantic text DSLs with **zero monthly plugin subscriptions** and **non-destructive round-trip editing**.
 
-## Available Skills
+## Why Semantic Bridge DSLs Beat Raw MCP / Python Scripts
 
-### `ue-widget-creator` (WidgetSemanticBridge)
+| Capability | Raw MCP / Ad-Hoc Python Calls | **UE AI Semantic Bridges** |
+| :--- | :--- | :--- |
+| **Complex Asset Authoring** | 20–50 sequential API calls; high token burn & half-broken assets on failure | **1-shot declarative DSL** validated before touching `/Game` |
+| **Visual Self-Correction** | Blind generation — AI cannot verify rendered output | **Offscreen preview PNGs** let the AI inspect & fix layout/look issues automatically |
+| **Existing Asset Safety** | Easy to overwrite manual tweaks, bindings, or animations | **Non-destructive incremental merge** preserves Event Graphs, C++ `BindWidget`, and opaque tracks (`track_ref`) |
+| **Team Collaboration** | Binary `.uasset` black box — no readable diffs | **Plain-text, Git-diffable DSLs** with batch export/import across `/Game` |
+| **AI Lock-In & Cost** | Often tied to proprietary wrappers or heavy multi-turn token spend | **100% local editor plugin** — works with the AI agent you already pay for |
 
-`ue-widget-creator` is the skill workflow for `WidgetSemanticBridge`.
+## Available Plugins & Agent Skills
 
-It is used to help an AI agent:
+### 1. `ue-widget-creator` — [Widget Semantic Bridge](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)
 
-- analyze UMG UI requirements
-- convert requests into supported `.widgetdsl`
-- stay inside the documented widget and property support surface
-- validate generated DSL before import
-- import validated DSL into Unreal Widget Blueprints
+Generate, preview, validate, and round-trip **native UE5 UMG Widget Blueprints and UI animations** from prompts, sketches, or design references.
 
-This skill is meant for editor production workflows, not runtime logic generation.
+- **50+ Native UMG Widgets** including `ListView` / `TileView` / `TreeView`, `RichTextBlock`, `RetainerBox`, `BackgroundBlur`, `SafeZone`, nested `UserWidget`, and `CustomWidget`
+- **Non-Destructive Incremental Merge:** Keeps your existing Blueprint Event Graph, delegates, and C++ `UPROPERTY(meta=(BindWidget))` links intact
+- **Lossless Native Animations:** Multi-section tracks, `CubicAuto`/`CubicBreak` tangents & weights, reflected tracks, and `track_ref` preservation for unsupported tracks
+- **Built for C++, Blueprint & Scripting Workflows:** Full support for `is_variable`, `parent_class`, `design_size`, `UserObjectListEntry`, and `LOCTABLE` localization
+- **60-Second Setup:** Enable the plugin in UE5 → click **Download Agent Skill** inside `AIBridge -> Widget Semantic Bridge` → prompt your AI agent
 
-- [Showcase](https://www.youtube.com/watch?v=OsDRfoziQg8)
-- [Guide](docs/ue-widget-creator.en.md)
+- [Get Widget Semantic Bridge on Fab](https://www.fab.com/listings/92270793-0b09-406a-81b9-d6f9f307044f)
+- [Showcase Video](https://www.youtube.com/watch?v=OsDRfoziQg8)
+- [Full Guide & C++ / Blueprint Quick Start](docs/ue-widget-creator.en.md)
 
-### `ue-material-creator` (MaterialSemanticBridge)
+### 2. `ue-material-creator` — Material Semantic Bridge
 
-`ue-material-creator` is the skill workflow for `MaterialSemanticBridge`.
+Generate, preview, validate, and round-trip **native Unreal Engine `Material` graphs and `MaterialInstanceConstant` assets** with AI agents.
 
-It is used to help an AI agent:
+- Author and edit `.materialdsl` for full material graphs and material instances within the reflected `MaterialExpression*` support surface
+- Validate, normalize, and render material preview images so AI agents can visually evaluate shaders and self-correct before final import
+- Single-asset and project-wide batch import/export with clean graph node layout (`graph.result_pos`)
 
-- analyze material look-dev requirements and choose the right `Material` or `MaterialInstanceConstant` workflow
-- generate and edit supported `.materialdsl` for material graphs and material instances
-- validate and normalize DSL before it is imported into Unreal Engine
-- generate material preview images and reports so AI agents can visually self-evaluate the result and repair the `.materialdsl` before final import
-- import and export single assets between `.materialdsl` and Unreal `Material` / `MaterialInstanceConstant` assets
-- batch export `/Game` materials to DSL and import new or changed DSL files back into matching `/Game` folders
-- query supported material settings, outputs, and `MaterialExpression*` schemas for safer agent generation
+- [Showcase Video](https://youtu.be/yN9iPlmiWok)
+- [Full Guide](docs/ue-material-creator.en.md)
 
-This skill is meant for editor production workflows, not runtime material instance parameter changes or unrelated Unreal C++ work.
+## Supported AI Coding Agents
 
-- [Showcase](https://youtu.be/yN9iPlmiWok)
-- [Guide](docs/ue-material-creator.en.md)
+Works out of the box with any `SKILL.md` / `AGENTS.md`-compatible agent (local, no extra cloud account required):
 
-## Community
+- **Claude Code** (`.claude/skills/`)
+- **Codex / Gemini CLI / GitHub Copilot / Trae / OpenCode** (`.agents/skills/`)
 
-- [Discord](https://discord.gg/gbbPGeVXw9)
+## Community & Support
+
+- **Discord (Support, Showcase & Feature Requests):** [Join our Discord](https://discord.gg/gbbPGeVXw9)
+- **Bug Reports & Issues:** [GitHub Issues](https://github.com/jokance/ue-ai-semantic-bridges/issues)

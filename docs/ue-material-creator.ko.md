@@ -67,7 +67,7 @@ Unreal Editor에서 `AIBridge` -> `Material Semantic Bridge`를 연 다음 `Down
 
 사용하는 Agent 도구에 맞는 대상을 유지합니다.
 
-- Codex / Gemini CLI / Cursor / GitHub Copilot / OpenCode 및 기타 `AGENTS.md` 호환 Agent 도구: `.agents/skills/ue-material-creator/`
+- Codex / Gemini CLI / GitHub Copilot / OpenCode 및 기타 `AGENTS.md` 호환 Agent 도구: `.agents/skills/ue-material-creator/`
 - Claude Code: `.claude/skills/ue-material-creator/`
 
 [GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main)에서 ZIP 파일을 직접 다운로드하고 압축을 푼 뒤 `skills/ue-material-creator` 디렉터리를 해당 `skills` 디렉터리에 복사할 수도 있습니다.

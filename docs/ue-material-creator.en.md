@@ -67,7 +67,7 @@ In Unreal Editor, open `AIBridge` -> `Material Semantic Bridge`, then use `Downl
 
 Keep the target that matches the Agent tool you use:
 
-- Codex / Gemini CLI / Cursor / GitHub Copilot / OpenCode and other `AGENTS.md`-compatible Agent tools: `.agents/skills/ue-material-creator/`
+- Codex / Gemini CLI / GitHub Copilot / OpenCode and other `AGENTS.md`-compatible Agent tools: `.agents/skills/ue-material-creator/`
 - Claude Code: `.claude/skills/ue-material-creator/`
 
 You can also download the ZIP file directly from [GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main), unzip it, and copy the `skills/ue-material-creator` directory into the corresponding `skills` directory:

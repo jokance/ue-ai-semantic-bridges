@@ -67,7 +67,7 @@
 
 根据你使用的 Agent 工具保留对应目标：
 
-- Codex / Gemini CLI / Cursor / GitHub Copilot / OpenCode 以及其它兼容 `AGENTS.md` 的 Agent 工具：`.agents/skills/ue-material-creator/`
+- Codex / Gemini CLI / GitHub Copilot / OpenCode 以及其它兼容 `AGENTS.md` 的 Agent 工具：`.agents/skills/ue-material-creator/`
 - Claude Code: `.claude/skills/ue-material-creator/`
 
 你也可以直接在 [GitHub](https://github.com/jokance/ue-ai-semantic-bridges/tree/main) 上下载 ZIP 文件，解压后把 `skills/ue-material-creator` 目录拷贝到对应的 `skills` 目录下：
